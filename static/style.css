@@ -238,3 +238,66 @@ tr.selected-row td { background: var(--accent-soft); font-weight: 600; }
   .panel { padding: 14px; }
   .result .summary { gap: 16px; }
 }
+
+/* 逐笔交收演练 */
+.drill-entry {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.drill-init-table input[type="number"] {
+  width: 180px;
+  min-width: 120px;
+}
+
+.supplement-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.supplement-form input[type="number"] {
+  width: 110px;
+  min-width: 80px;
+}
+
+.inline-form { display: inline; }
+
+.inline-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+button.small {
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.muted { color: var(--muted); }
+
+tr.next-row td {
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+tr.done-row td {
+  background: #f3f8f4;
+  color: var(--muted);
+}
+
+.flash {
+  border: 1px solid #b9d8c2;
+  background: #eef7f1;
+  color: #1d6b3a;
+  border-radius: 10px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+}
+
+.flash.errors, .errors .flash {
+  border-color: #efc9c4;
+  background: var(--danger-soft);
+  color: var(--danger);
+}

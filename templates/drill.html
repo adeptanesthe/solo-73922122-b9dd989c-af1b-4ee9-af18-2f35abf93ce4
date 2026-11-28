@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>逐笔交收演练 #{{ view.id[:8] }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <header>
+    <h1>逐笔交收演练</h1>
+    <p class="subtitle">冻结本次开盘价 <strong>{{ view.opening_price }}</strong> 与
+      {{ view.all_trades|length }} 笔配对成交。每笔一次交清，款额 = 开盘价 × 手数；
+      买方款足、卖方券足才同时更新双方账面，到账款券可用于下一笔。</p>
+  </header>
+
+  {% if stale %}
+  <section class="errors" role="alert">
+    <strong>请刷新：</strong>{{ message }}
+  </section>
+  {% elif message %}
+  <section class="flash" role="status">{{ message }}</section>
+  {% endif %}
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>当前账面（按账户组）</h2>
+      <a class="button secondary" href="{{ url_for('drill_page', drill_id=view.id) }}">刷新页面</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">账户组</th>
+            <th scope="col">可用资金</th>
+            <th scope="col">持仓（手）</th>
+            <th scope="col">补款 / 补券</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in view.group_rows %}
+          <tr>
+            <td>{{ row.group }}</td>
+            <td class="num">{{ row.cash }}</td>
+            <td class="num">{{ row.positions }}</td>
+            <td>
+              <form method="post"
+                    action="{{ url_for('supplement', drill_id=view.id) }}"
+                    class="supplement-form">
+                <input type="hidden" name="group" value="{{ row.group }}">
+                <label class="sr-only" for="cash-delta-{{ row.group }}">账户组 {{ row.group }} 补款</label>
+                <input id="cash-delta-{{ row.group }}" name="cash_delta" type="number"
+                       inputmode="numeric" min="0" step="1" value="0"
+                       aria-label="账户组 {{ row.group }} 补款数额">
+                <span class="inline-label">款</span>
+                <label class="sr-only" for="lots-delta-{{ row.group }}">账户组 {{ row.group }} 补券</label>
+                <input id="lots-delta-{{ row.group }}" name="lots_delta" type="number"
+                       inputmode="numeric" min="0" step="1" value="0"
+                       aria-label="账户组 {{ row.group }} 补券手数">
+                <span class="inline-label">券（手）</span>
+                <button type="submit" class="small">补记</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">补款、补券均为非负整数，只增不减；提交后未交收成交按新账面重新排序，已交收记录保留。</p>
+  </section>
+
+  <section class="panel">
+    <h2>建议交收顺序（累计可交收手数最多）</h2>
+    {% if view.ordered %}
+    <p class="hint">手数并列时，从首笔开始比原成交序号，取第一个不同处序号较小的顺序。</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">建议次序</th>
+            <th scope="col">原序号</th>
+            <th scope="col">买方</th>
+            <th scope="col">卖方</th>
+            <th scope="col">手数</th>
+            <th scope="col">应交款额</th>
+            <th scope="col">状态 / 操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in view.ordered %}
+          <tr class="{{ 'next-row' if loop.first else '' }}">
+            <td>{{ loop.index }}</td>
+            <td>{{ trade.seq }}</td>
+            <td>{{ trade.buyer }}</td>
+            <td>{{ trade.seller }}</td>
+            <td class="num">{{ trade.lots }}</td>
+            <td class="num">{{ view.opening_price * trade.lots }}</td>
+            <td>
+              {% if loop.first %}
+              <form method="post"
+                    action="{{ url_for('confirm_settlement', drill_id=view.id) }}"
+                    class="inline-form">
+                <input type="hidden" name="seq" value="{{ trade.seq }}">
+                <button type="submit" class="small">确认交收第 {{ trade.seq }} 笔</button>
+              </form>
+              {% else %}
+              <span class="muted">排队中</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="no-trade"><strong>当前账面下没有可一次交清的成交。</strong>
+      请在上方为相应账户组补款或补券。</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>按建议顺序仍交收不了的成交</h2>
+    {% if view.blocked %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">原序号</th>
+            <th scope="col">买方</th>
+            <th scope="col">卖方</th>
+            <th scope="col">手数</th>
+            <th scope="col">应交款额</th>
+            <th scope="col">卡点</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in view.blocked %}
+          <tr>
+            <td>{{ trade.seq }}</td>
+            <td>{{ trade.buyer }}</td>
+            <td>{{ trade.seller }}</td>
+            <td class="num">{{ trade.lots }}</td>
+            <td class="num">{{ view.opening_price * trade.lots }}</td>
+            <td>
+              {% set need_cash = view.opening_price * trade.lots %}
+              {% if view.state.cash.get(trade.buyer, 0) < need_cash and view.state.positions.get(trade.seller, 0) < trade.lots %}
+              买方 {{ trade.buyer }} 缺款 {{ need_cash - view.state.cash.get(trade.buyer, 0) }}；
+              卖方 {{ trade.seller }} 缺券 {{ trade.lots - view.state.positions.get(trade.seller, 0) }} 手
+              {% elif view.state.cash.get(trade.buyer, 0) < need_cash %}
+              买方 {{ trade.buyer }} 缺款 {{ need_cash - view.state.cash.get(trade.buyer, 0) }}
+              {% else %}
+              卖方 {{ trade.seller }} 缺券 {{ trade.lots - view.state.positions.get(trade.seller, 0) }} 手
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint">无。{% if not view.settled and view.ordered %}全部成交当前均可按建议顺序交收。{% endif %}</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>已交收记录（共 {{ view.settled|length }} 笔）</h2>
+    {% if view.settled %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">交收次序</th>
+            <th scope="col">原序号</th>
+            <th scope="col">买方</th>
+            <th scope="col">卖方</th>
+            <th scope="col">手数</th>
+            <th scope="col">款额</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in view.settled %}
+          <tr class="done-row">
+            <td>{{ loop.index }}</td>
+            <td>{{ trade.seq }}</td>
+            <td>{{ trade.buyer }}</td>
+            <td>{{ trade.seller }}</td>
+            <td class="num">{{ trade.lots }}</td>
+            <td class="num">{{ view.opening_price * trade.lots }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="hint">尚无已交收成交。</p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <h2>本次演练的全部配对成交</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">原序号</th>
+            <th scope="col">买单</th>
+            <th scope="col">买账户组</th>
+            <th scope="col">卖单</th>
+            <th scope="col">卖账户组</th>
+            <th scope="col">手数</th>
+            <th scope="col">状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for trade in view.all_trades %}
+          <tr class="{{ 'done-row' if trade.seq in view.state.settled_seqs else '' }}">
+            <td>{{ trade.seq }}</td>
+            <td>#{{ trade.buy_order_id }}</td>
+            <td>{{ trade.buyer }}</td>
+            <td>#{{ trade.sell_order_id }}</td>
+            <td>{{ trade.seller }}</td>
+            <td class="num">{{ trade.lots }}</td>
+            <td>{{ '已交收' if trade.seq in view.state.settled_seqs else '未交收' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="hint">演练数据版本号 {{ view.version }}（每次确认或补记后递增），两个标签页共用同一批账面。</p>
+  </section>
+
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('index') }}">返回试算首页</a>
+  </div>
+</main>
+</body>
+</html>

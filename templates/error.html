@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ code }} 错误</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <header>
+    <h1>{{ code }}：请求无法处理</h1>
+  </header>
+  <section class="errors" role="alert">
+    <p>{{ message or "请求参数有误。" }}</p>
+  </section>
+  <div class="actions">
+    <a class="button secondary" href="{{ url_for('index') }}">返回试算首页</a>
+  </div>
+</main>
+</body>
+</html>

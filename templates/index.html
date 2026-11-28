@@ -144,6 +144,53 @@
         </tfoot>
       </table>
     </div>
+
+      {% if drill_form and result.trades|length <= max_trades %}
+      <form method="post" action="{{ url_for('create_drill') }}" class="drill-entry">
+        {% for order in order_by_id.values() %}
+        <input type="hidden" name="order_side" value="{{ order.side }}">
+        <input type="hidden" name="order_group" value="{{ order.account_group }}">
+        <input type="hidden" name="order_price" value="{{ order.price }}">
+        <input type="hidden" name="order_lots" value="{{ order.lots }}">
+        {% endfor %}
+        <input type="hidden" name="prev_close" value="{{ result.prev_close }}">
+
+        <h3>逐笔交收演练</h3>
+        <p class="hint">沿用本次开盘价 <strong>{{ result.opening_price }}</strong> 与
+          {{ result.trades|length }} 笔配对成交。按账户组填写初始可用资金与持仓
+          （非负整数，持仓按手计），每笔一次交清，款额 = 开盘价 × 手数。</p>
+        <div class="table-wrap">
+          <table class="drill-init-table">
+            <thead>
+              <tr>
+                <th scope="col">账户组</th>
+                <th scope="col">初始可用资金</th>
+                <th scope="col">初始持仓（手）</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for group in drill_form.groups %}
+              <tr>
+                <td>{{ group }}</td>
+                <td><input name="cash_{{ group }}" type="number" inputmode="numeric"
+                           min="0" step="1" required value="0"
+                           aria-label="账户组 {{ group }} 初始可用资金"></td>
+                <td><input name="pos_{{ group }}" type="number" inputmode="numeric"
+                           min="0" step="1" required value="0"
+                           aria-label="账户组 {{ group }} 初始持仓（手）"></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <button type="submit">发起逐笔交收演练</button>
+        </div>
+      </form>
+      {% elif result.trades|length > max_trades %}
+      <p class="hint">本次配对成交 {{ result.trades|length }} 笔，超出交收演练支持的
+        1~{{ max_trades }} 笔范围，暂不支持发起演练。</p>
+      {% endif %}
     {% else %}
     <p class="hint">没有成交。</p>
     {% endif %}
