@@ -1,0 +1,15 @@
+{
+  "prev_close": 10,
+  "orders": [
+    {"side": "buy",  "account_group": "A", "price": 11, "lots": 5},
+    {"side": "buy",  "account_group": "B", "price": 10, "lots": 4},
+    {"side": "sell", "account_group": "A", "price": 9,  "lots": 3},
+    {"side": "sell", "account_group": "C", "price": 10, "lots": 6},
+    {"side": "buy",  "account_group": "C", "price": 10, "lots": 2},
+    {"side": "sell", "account_group": "B", "price": 10, "lots": 2},
+    {"side": "buy",  "account_group": "D", "price": 10, "lots": 4},
+    {"side": "sell", "account_group": "D", "price": 10, "lots": 5},
+    {"side": "buy",  "account_group": "E", "price": 9,  "lots": 2},
+    {"side": "sell", "account_group": "E", "price": 11, "lots": 2}
+  ]
+}

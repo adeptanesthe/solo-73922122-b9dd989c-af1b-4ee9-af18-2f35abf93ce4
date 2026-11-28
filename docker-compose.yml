@@ -1,0 +1,14 @@
+services:
+  auction:
+    build: .
+    image: call-auction-web:latest
+    ports:
+      - "5000:5000"
+    restart: unless-stopped
+    environment:
+      HOME: /tmp
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
